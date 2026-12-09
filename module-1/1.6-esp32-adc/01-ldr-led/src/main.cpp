@@ -33,9 +33,11 @@ void loop()
 
   int voltage_mv = analogReadMilliVolts(ADC_PIN);
 
-  Serial.printf("ADC value %d, Voltage %d mV, Millivolts %d\n", adcValue, voltage, voltage_mv);
+  bool ledOn = voltage_mv > VOLTAGE_THRESHOLD;
 
-  if (voltage_mv > VOLTAGE_THRESHOLD)
+  Serial.printf("ADC value %d, Voltage %d mV, Millivolts %d, LED %s\n", adcValue, voltage, voltage_mv, ledOn ? "ON" : "OFF");
+
+  if (ledOn)
   {
     digitalWrite(LED_PIN, HIGH); // світло: вмикаємо
   }
