@@ -1,22 +1,35 @@
 #include <Arduino.h>
 #include <Adafruit_NeoPixel.h>
 
-#define BUTTON_PIN 0
+// Зелений світлодіод: 3V3 -> 220 Ом -> анод, катод -> GPIO 15.
+// У режимі open-drain LOW вмикає світлодіод.
+#define LED_PIN 15
+
+#define EXT_BUTTON_PIN 16 // Кнопка між GPIO 16 і GND.
+#define BOOT_BUTTON_PIN 0
 #define RGB_LED_48 48
+
+#define SLOW_BLINK_MS 500
+#define FAST_BLINK_MS 100
 
 Adafruit_NeoPixel led(1, RGB_LED_48, NEO_GRB + NEO_KHZ800);
 
 uint8_t colorIndex = 0;
-bool lastButtonState = HIGH;
+bool lastBootState = HIGH;
+bool lastExtState = HIGH;
 
-bool buttonState;
+int blinkDelay = 0; // До першого натискання LED не блимає.
 
 void setup()
 {
   Serial.begin(115200);
   delay(1000);
 
-  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT_OPEN_DRAIN);
+  digitalWrite(LED_PIN, HIGH);
+
+  pinMode(EXT_BUTTON_PIN, INPUT_PULLUP);
+  pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
 
   led.begin();
   led.setBrightness(30);
@@ -26,9 +39,18 @@ void setup()
 
 void loop()
 {
-  buttonState = digitalRead(BUTTON_PIN);
+  bool extState = digitalRead(EXT_BUTTON_PIN);
+  if (lastExtState == HIGH && extState == LOW)
+  {
+    blinkDelay = (blinkDelay == SLOW_BLINK_MS) ? FAST_BLINK_MS : SLOW_BLINK_MS;
+    Serial.println(blinkDelay == SLOW_BLINK_MS ? "SLOW" : "FAST");
 
-  if (lastButtonState == HIGH && buttonState == LOW)
+    delay(50);
+  }
+  lastExtState = extState;
+
+  bool bootState = digitalRead(BOOT_BUTTON_PIN);
+  if (lastBootState == HIGH && bootState == LOW)
   {
     switch (colorIndex)
     {
@@ -54,6 +76,13 @@ void loop()
 
     delay(50);
   }
+  lastBootState = bootState;
 
-  lastButtonState = buttonState;
+  if (blinkDelay > 0)
+  {
+    digitalWrite(LED_PIN, LOW);
+    delay(blinkDelay);
+    digitalWrite(LED_PIN, HIGH);
+    delay(blinkDelay);
+  }
 }
