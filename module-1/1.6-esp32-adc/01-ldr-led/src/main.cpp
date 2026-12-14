@@ -6,10 +6,28 @@
 // Світлодіод: анод через 220 Ом до GPIO 15, катод до GND.
 #define LED_PIN 15
 
+#define VREF_MV 3100           // верхня межа діапазону при 11 дБ, мВ
+#define ADC_RESOLUTION 4095    // максимальне значення 12-бітного АЦП
 #define VOLTAGE_THRESHOLD 2400 // нижче цієї напруги, мВ, світлодіод світиться
 #define READ_INTERVAL_MS 100   // період зчитування АЦП
 
 unsigned long previousMillis = 0; // час останнього зчитування
+
+// Напруга за формулою: RAW / 4095 * 3100 мВ
+int getVoltage(int adcValue)
+{
+  return (adcValue * VREF_MV) / ADC_RESOLUTION;
+}
+
+// Відносна похибка обчисленої напруги щодо каліброваної, %
+float getErrorPercent(int calculatedMv, int calibratedMv)
+{
+  if (calibratedMv == 0)
+  {
+    return 0.0; // захист від ділення на нуль
+  }
+  return (calculatedMv - calibratedMv) * 100.0 / calibratedMv;
+}
 
 void setup()
 {
@@ -29,11 +47,16 @@ void loop()
   {
     previousMillis = currentMillis;
 
+    int adcValue = analogRead(ADC_PIN);               // сире значення АЦП
+    int calculatedMv = getVoltage(adcValue);          // напруга за формулою
     int calibratedMv = analogReadMilliVolts(ADC_PIN); // напруга з калібруванням
+    float errorPercent = getErrorPercent(calculatedMv, calibratedMv);
 
     bool ledOn = calibratedMv < VOLTAGE_THRESHOLD;
     digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
 
-    Serial.printf("Cal: %d mV, LED: %s\n", calibratedMv, ledOn ? "ON" : "OFF");
+    Serial.printf("RAW: %d, Calc: %d mV, Cal: %d mV, Error: %+.2f%%, LED: %s\n",
+                  adcValue, calculatedMv, calibratedMv, errorPercent,
+                  ledOn ? "ON" : "OFF");
   }
 }
